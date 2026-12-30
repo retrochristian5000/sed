@@ -30,6 +30,32 @@ with tempfile.TemporaryDirectory() as tmp:
     for data in [b'#!/bin/sh\n', bytes.fromhex('cafebabe')+bytes(28), b'\xcf\xfa\xed\xfe']:
         path.write_bytes(data)
         assert subprocess.run(['sh', str(validator), str(path), 'executable']).returncode != 0
+    action=(root/'m4/whp-arm64e.m4').read_text()
+    action=action[action.index('          if (eval "$CC $CFLAGS'):action.index('          rm -f conftest$ac_exeext')]
+    action=action.replace('AS_MESSAGE_LOG_FD', '2')
+    fake=work/'fake-cc'
+    fake.write_text("""#!/usr/bin/env python3
+import sys, struct
+from pathlib import Path
+a=sys.argv[1:]
+assert 'conftest.o' in a
+assert not any(t.endswith('.c') for t in a)
+subtype=2 if 'arm64e' in a else 0
+Path(a[a.index('-o')+1]).write_bytes(struct.pack('<IIII',0xfeedfacf,0x100000c,subtype,2)+bytes(16))
+""")
+    fake.chmod(0o755)
+    for cflags,cppflags,ldflags,expected in (
+        ('','-arch arm64e','','no'),
+        ('-arch arm64e','','','yes'),
+        ('','-arch arm64e','-arch arm64e','yes'),
+        ('-arch arm64e','','-Wl,-dead_strip','yes'),
+    ):
+        result=subprocess.run(['sh','-c','whp_sed_arm64e_link=no;\n'+action+
+                              '\nprintf "%s" "$whp_sed_arm64e_link"'],
+                              cwd=work,env=dict(os.environ,CC=str(fake),CFLAGS=cflags,
+                              CPPFLAGS=cppflags,LDFLAGS=ldflags,LIBS='',srcdir=str(root),
+                              ac_exeext='',ac_objext='o'),text=True,capture_output=True,check=True)
+        assert result.stdout==expected,(result.stdout,result.stderr)
     if args.configure:
         (work/'build-aux').mkdir()
         for name in ['config.guess','config.sub']:
@@ -41,21 +67,57 @@ with tempfile.TemporaryDirectory() as tmp:
             'm4_include([whp-arm64e.m4])\nAC_CANONICAL_HOST\nAC_PROG_CC\n'
             'WHP_SED_ARM64E\nAC_MSG_NOTICE([selected-host: $host])\nAC_OUTPUT\n')
         subprocess.run(['autoconf'],cwd=work,check=True)
-        def configure(name, flags, expected, host=None):
+        def configure(name, flags, expected, host=None, build_triplet=None,
+                      cppflags="", ldflags=None, compiler="cc"):
             build=work/name
             build.mkdir()
             command=[str(work/'configure')]
             if host:
-                command += ['--build='+host, '--host='+host]
-            out=subprocess.run(command,cwd=build,env=dict(os.environ,CC='cc', CFLAGS=flags,
-                               LDFLAGS=flags),text=True,capture_output=True)
-            assert (out.returncode == 0)==expected, out.stdout+out.stderr
+                command += ['--build='+(build_triplet or host), '--host='+host]
+            out=subprocess.run(command,cwd=build,env=dict(os.environ,CC=compiler,
+                               CPPFLAGS=cppflags,CFLAGS=flags,
+                               LDFLAGS=flags if ldflags is None else ldflags),
+                               text=True,capture_output=True)
+            log=build/'config.log'
+            if (out.returncode == 0)!=expected:
+                raise AssertionError(out.stdout+out.stderr+(log.read_text() if log.exists() else ""))
             return out.stdout+out.stderr
         if platform.system()=='Darwin' and platform.machine() in ('arm64','arm64e'):
             host='arm64e-apple-darwin'+platform.release()
-            assert 'selected-host: '+host in configure('explicit','-arch arm64e',True,host)
-            assert 'selected-host: arm64e-apple-darwin' in configure('inferred','-arch arm64e',True)
-            assert 'arm64e host requires' in configure('wrong','-arch arm64',False,host)
+            build_triplet=subprocess.check_output(['sh',str(work/'build-aux/config.guess')],
+                                                 text=True).strip()
+            # Apple's toolchain can emit arm64e on a runner that refuses to
+            # execute it. The compile/link contract remains testable as a
+            # cross build, without lying about native execution support.
+            assert 'selected-host: '+host in configure('explicit','-arch arm64e',True,host,build_triplet)
+            assert 'arm64e host requires' in configure('wrong','-arch arm64',False,host,build_triplet)
+            # Force the actual object-only compiler invocation to use the
+            # opposite architecture if the target flag was only in CPPFLAGS.
+            wrapper=work/'cc-wrapper'
+            wrapper.write_text("""#!/bin/sh
+for arg do
+  case "$arg" in
+    *.o) exec cc -arch arm64 "$@" ;;
+  esac
+done
+exec cc "$@"
+""")
+            wrapper.chmod(0o755)
+            assert 'arm64e link did not produce' in configure(
+                'cppflags-only','',False,host,build_triplet,
+                cppflags='-arch arm64e',ldflags='',compiler=str(wrapper))
+            c=work/'native.c'
+            c.write_text('int main(void) { return 0; }')
+            native=work/'native'
+            subprocess.run(['cc','-arch','arm64e',str(c),'-o',str(native)],check=True)
+            try:
+                runnable=subprocess.run([str(native)],capture_output=True).returncode==0
+            except OSError:
+                runnable=False
+            if runnable:
+                assert 'selected-host: arm64e-apple-darwin' in configure('inferred','-arch arm64e',True)
+            else:
+                print('Native arm64e execution unavailable; cross compile/link contract verified')
         else:
             configure('native','',True)
             host='arm64e-apple-darwin25.0.0'
