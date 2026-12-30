@@ -1,0 +1,32 @@
+name: GNU sed ARM64e configure policy
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'configure.ac'
+      - 'm4/whp-arm64e.m4'
+      - 'build-aux/whp-arm64e-macho.sh'
+      - 'testsuite/whp-arm64e.py'
+      - 'gnulib'
+      - '.github/workflows/arm64e-sed.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  configure:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+      - name: Install Autoconf
+        if: runner.os == 'macOS'
+        run: brew install autoconf
+      - name: Install Autoconf
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y autoconf
+      - run: python3 testsuite/whp-arm64e.py --configure

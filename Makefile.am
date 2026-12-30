@@ -42,6 +42,7 @@ EXTRA_DIST += BUGS THANKS.in \
   .version				\
   .mailmap ChangeLog-2014 po/ChangeLog-2014 \
   bootstrap bootstrap.conf build-aux/help2man \
+  build-aux/whp-arm64e-macho.sh m4/whp-arm64e.m4 testsuite/whp-arm64e.py \
   thanks-gen
 
 BUILT_SOURCES += .version

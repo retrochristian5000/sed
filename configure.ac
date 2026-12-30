@@ -25,8 +25,10 @@ AM_INIT_AUTOMAKE([1.16.5 dist-xz color-tests parallel-tests subdir-objects])
 AM_SILENT_RULES([yes]) # make --enable-silent-rules the default.
 AC_CONFIG_MACRO_DIR([m4])
 
+AC_CANONICAL_HOST
 AC_PROG_CC
 gl_EARLY
+WHP_SED_ARM64E
 gl_INIT
 gl_DISABLE_THREADS
 
