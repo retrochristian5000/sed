@@ -134,7 +134,10 @@ endif
 SEDTESTS =
 
 check_PROGRAMS = testsuite/get-mb-cur-max
-testsuite_get_mb_cur_max_LDADD = lib/libsed.a $(INTLLIBS)
+# This helper uses Gnulib's locale and program-name replacements too.
+# Keep the same post-archive libraries as the main sed executable.
+testsuite_get_mb_cur_max_LDADD = lib/libsed.a $(SED_DEPENDENCY_LIBS)
+testsuite_get_mb_cur_max_DEPENDENCIES = lib/libsed.a
 
 # Note that the first lines are statements.  They ensure that environment
 # variables that can perturb tests are unset or set to expected values.

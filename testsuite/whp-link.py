@@ -46,7 +46,18 @@ with tempfile.TemporaryDirectory() as tmp:
                 WERROR_CFLAGS="", CPPFLAGS="-DENABLE_NLS=1 -I.",
                 SED_DEPENDENCY_LIBS="./libintl.a", LIBS="",
                 srcdir=str(root), ac_objext="o", ac_exeext="")
+    # The final driver must honor an explicit library search directory in
+    # LDFLAGS; a dependency named in LIBS/LDADD cannot be found otherwise.
+    search = work / "selected linker libraries"
+    search.mkdir()
+    shutil.move(work / "libintl.a", search / "libwhp_sed_link.a")
+    shutil.copy2(search / "libwhp_sed_link.a", work / "libintl.a")
+    search_flag = "-L" + shlex.quote(str(search))
     cases = [
+        ({"LDFLAGS": search_flag, "SED_DEPENDENCY_LIBS": "-lwhp_sed_link"},
+         "yes|object-only program link"),
+        ({"SED_DEPENDENCY_LIBS": "-lwhp_sed_link"},
+         "no|object-only program link"),
         ({}, "yes|object-only program link"),
         ({"AR": "true"}, "no|archive creation"),
         ({"ARFLAGS": "t"}, "no|archive creation"),
@@ -81,6 +92,9 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["autoconf"], cwd=work, check=True)
         for name, changes, expected in [
             ("valid", {}, True),
+            ("search-path", {"LDFLAGS": search_flag,
+                             "LIBINTL": "-lwhp_sed_link"}, True),
+            ("missing-search", {"LIBINTL": "-lwhp_sed_link"}, False),
             ("wrong-library", {"LIBINTL": str(work / "libwrong.a")}, False),
             ("no-archive", {"AR": "true"}, False),
             ("no-index", {"RANLIB": "false"}, False),
@@ -96,7 +110,35 @@ with tempfile.TemporaryDirectory() as tmp:
             assert ("final linker work together... yes" in out.stdout) == expected
             assert not list(build.glob("conftest-sed*")), name
             if expected:
-                assert str(work / "libintl.a") in out.stdout
+                assert env["LIBINTL"] in out.stdout
+        # Use the production declaration, not a copy: changing LD must
+        # invalidate a configure cache just as changing LDFLAGS does.
+        config = (root / "configure.ac").read_text()
+        ld_var = next(line for line in config.splitlines()
+                      if line.startswith("AC_ARG_VAR([LD],"))
+        assert config.index(ld_var) < config.index("gl_EARLY")
+        (work / "configure.ac").write_text(
+            "AC_INIT([sed-ld-cache-test],[1])\nAC_PROG_CC\n"
+            + ld_var + "\nAC_OUTPUT\n")
+        subprocess.run(["autoconf"], cwd=work, check=True)
+        for name, changed in (("LD", {"LD": "different-linker"}),
+                              ("LDFLAGS", {"LDFLAGS": "-L."})):
+            build = work / ("cache-" + name)
+            build.mkdir()
+            env = dict(os.environ, CC=shlex.join(cc), LD="original-linker",
+                       LDFLAGS="")
+            command = [str(work / "configure"), "-C"]
+            subprocess.run(command, cwd=build, env=env, check=True,
+                           capture_output=True, text=True)
+            out = subprocess.run(command, cwd=build, env=dict(env, **changed),
+                                 capture_output=True, text=True)
+            assert out.returncode != 0 and name in out.stderr, (name, out.stderr)
+        # Restore the actual linker fixture before exercising arm64e.
+        (work / "configure.ac").write_text(
+            "AC_INIT([sed-link-test],[1])\n"
+            f"m4_include([{macro}])\nAC_PROG_CC\n"
+            "AC_DEFINE([ENABLE_NLS],[1])\nWHP_SED_FINAL_LINK\nAC_OUTPUT\n")
+        subprocess.run(["autoconf"], cwd=work, check=True)
         if platform.system() == "Darwin" and platform.machine() in ("arm64", "arm64e") and int(platform.release().split(".")[0]) >= 25:
             # macOS 26 can run the actual arm64e executable; use a matching
             # archive rather than accepting a successful plain ARM64 link.

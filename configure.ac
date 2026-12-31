@@ -27,6 +27,11 @@ AC_CONFIG_MACRO_DIR([m4])
 
 AC_CANONICAL_HOST
 AC_PROG_CC
+# Gnulib/gettext cache the linker family and rpath policy.  Treat an
+# explicitly selected LD as a configure input (like CC and LDFLAGS), so
+# a changed linker cannot silently reuse an older linker's cache answers.
+# The compiler driver still selects the actual linker via CC/LDFLAGS.
+AC_ARG_VAR([LD], [linker for library discovery; use CC/LDFLAGS to select the compiler driver's linker])
 gl_EARLY
 WHP_SED_ARM64E
 gl_INIT

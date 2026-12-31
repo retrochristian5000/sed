@@ -53,6 +53,7 @@ jobs:
       - run: python3 testsuite/whp-parser.py
       - run: python3 testsuite/whp-build-clean.py
       - run: python3 testsuite/whp-link.py
+      - run: python3 testsuite/whp-helper-link.py
       - run: python3 testsuite/whp-io.py
       - name: Build and exercise the actual sed parser on macOS
         if: runner.os == 'macOS'
@@ -61,8 +62,10 @@ jobs:
           export PATH="$(brew --prefix m4)/bin:$(brew --prefix gettext)/bin:$(brew --prefix texinfo)/bin:$PATH"
           m4 --version
           ./bootstrap --no-git --gnulib-srcdir="$PWD/gnulib" --skip-po
-          ./configure --disable-gcc-warnings --disable-nls
+          ./configure --disable-gcc-warnings --disable-nls LDFLAGS='-Wl,-headerpad,0x1000'
           make -j2
+          make V=1 testsuite/get-mb-cur-max
+          testsuite/get-mb-cur-max C
           # These are runtime tests, not release checks. Verify the exact
           # checked-out gitlink independently of shallow remote refs, then
           # run the package's Automake harness without GNUmakefile's
