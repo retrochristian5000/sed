@@ -79,29 +79,7 @@ AC_DEFUN([gl_GCC_VERSION_IFELSE],
   ]
 )
 
-AC_CACHE_CHECK([whether -lcP is needed], [sed_cv_libcp_needed], [
-AC_RUN_IFELSE(
-  [AC_LANG_SOURCE([[
-#include <stdio.h>
-#include <errno.h>
-
-int main()
-{
-  FILE *fp;
-  int result;
-  errno = 0;
-  fp = fopen ("conftest.c", "r");
-  if (!fp) return 0;	   /* error, assume not needed */
-  result = fflush (fp) == EOF && errno == 0;
-  fclose (fp);
-  return result;
-}]])], [sed_cv_libcp_needed=no],
-    [sed_cv_libcp_needed=yes],
-    [sed_cv_libcp_needed="assuming no"])
-])
-if test "$sed_cv_libcp_needed" = yes; then
-  LIBS="-lcP $LIBS"
-fi
+WHP_SED_LIBCP
 
 AM_GNU_GETTEXT_VERSION([0.19.2])
 AM_GNU_GETTEXT([external])

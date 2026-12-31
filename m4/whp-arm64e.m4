@@ -4,7 +4,9 @@ AC_DEFUN([WHP_SED_ARM64E], [
   AC_REQUIRE([AC_CANONICAL_HOST])
   AC_REQUIRE([AC_PROG_CC])
   case "$host_cpu-$host_vendor-$host_os" in
-    arm64e-apple-darwin* | arm64e-apple-macos* | aarch64-apple-darwin* | arm64-apple-darwin*)
+    arm64e-apple-darwin* | arm64e-apple-macos* | \
+    aarch64-apple-darwin* | aarch64-apple-macos* | \
+    arm64-apple-darwin* | arm64-apple-macos*)
       whp_sed_arm64e=no
       whp_sed_arm64e_link=no
       AC_MSG_CHECKING([whether the C compiler emits macOS arm64e Mach-O objects])
@@ -14,17 +16,22 @@ AC_DEFUN([WHP_SED_ARM64E], [
 # error the compiler does not target macOS arm64e
 #endif
       ]], [[]])], [
-        if "${CONFIG_SHELL-/bin/sh}" "$srcdir/build-aux/whp-arm64e-macho.sh" conftest.$ac_objext object; then
+        # The compiler identified itself as arm64e. A mismatching object
+        # cannot be treated as an ordinary ARM64 compiler merely because
+        # config.guess reported the hardware rather than the selected ABI.
+        if "${CONFIG_SHELL:-${SHELL:-sh}}" "$srcdir/build-aux/whp-arm64e-macho.sh" conftest.$ac_objext object; then
           whp_sed_arm64e=yes
           # Automake's final CCLD command links prebuilt objects with
           # CFLAGS/LDFLAGS/LIBS, not CPPFLAGS.  AC_LINK_IFELSE would
           # compile another source with CPPFLAGS and can therefore hide
           # an architecture switch that never reaches the real link.
           if (eval "$CC $CFLAGS $LDFLAGS -o conftest$ac_exeext conftest.$ac_objext $LIBS") >&AS_MESSAGE_LOG_FD 2>&1 &&
-             "${CONFIG_SHELL-/bin/sh}" "$srcdir/build-aux/whp-arm64e-macho.sh" conftest$ac_exeext executable; then
+             "${CONFIG_SHELL:-${SHELL:-sh}}" "$srcdir/build-aux/whp-arm64e-macho.sh" conftest$ac_exeext executable; then
             whp_sed_arm64e_link=yes
           fi
           rm -f conftest$ac_exeext
+        else
+          AC_MSG_FAILURE([compiler claims macOS arm64e but emitted an incompatible object])
         fi
       ])
       AC_MSG_RESULT([$whp_sed_arm64e])

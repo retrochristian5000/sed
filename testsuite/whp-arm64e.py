@@ -82,6 +82,35 @@ Path(a[a.index('-o')+1]).write_bytes(struct.pack('<IIII',0xfeedfacf,0x100000c,su
             if (out.returncode == 0)!=expected:
                 raise AssertionError(out.stdout+out.stderr+(log.read_text() if log.exists() else ""))
             return out.stdout+out.stderr
+        # The pinned config.sub preserves macosx as a distinct host OS.
+        # Simulate a compiler that reports arm64e while emitting either the
+        # expected object or a plain ARM64 object (works on Linux too).
+        mock=work/'abi-compiler'
+        mock.write_text("""#!/usr/bin/env python3
+import os, pathlib, struct, sys
+a=sys.argv[1:]
+src=next((pathlib.Path(t) for t in a if t.endswith('.c') and pathlib.Path(t).is_file()),None)
+if '-c' in a and src and 'TargetConditionals.h' in src.read_text():
+    subtype=int(os.environ.get('WHP_TEST_SUBTYPE','2'))
+    pathlib.Path('conftest.o').write_bytes(struct.pack('<IIII',0xfeedfacf,0x100000c,subtype,1)+bytes(16))
+elif 'conftest.o' in a and '-o' in a:
+    pathlib.Path(a[a.index('-o')+1]).write_bytes(struct.pack('<IIII',0xfeedfacf,0x100000c,2,2)+bytes(16))
+else:
+    os.execvp('cc',['cc']+a)
+""")
+        mock.chmod(0o755)
+        macos_host='aarch64-apple-macosx27.0'
+        result=configure('macosx-alias','',True,macos_host,compiler=str(mock))
+        assert 'whether the object-only link preserves the arm64e ABI... yes' in result
+        os.environ['WHP_TEST_SUBTYPE']='0'
+        try:
+            result=configure('bad-object','',False,macos_host,compiler=str(mock))
+            assert 'compiler claims macOS arm64e but emitted an incompatible object' in result
+        finally:
+            del os.environ['WHP_TEST_SUBTYPE']
+        # iOS must not acquire the macOS-specific probe.
+        result=configure('ios-isolation','',True,'arm64e-apple-ios27.0',compiler=str(mock))
+        assert 'whether the C compiler emits macOS arm64e' not in result
         if platform.system()=='Darwin' and platform.machine() in ('arm64','arm64e'):
             host='arm64e-apple-darwin'+platform.release()
             build_triplet=subprocess.check_output(['sh',str(work/'build-aux/config.guess')],
