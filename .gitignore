@@ -11,6 +11,7 @@
 .deps/
 .dirstamp
 /.version
+/.version-t
 /ABOUT-NLS
 /ChangeLog
 /GNUmakefile
@@ -30,6 +31,7 @@
 /doc/.gitignore
 /doc/coverage/
 /doc/sed.1
+/doc/sed.1-t
 /doc/sed.aux
 /doc/sed.cp
 /doc/sed.cps
@@ -53,6 +55,7 @@
 /sed-[4-9]*
 /sed/sed
 /sed/version.[ch]
+/sed/version.[ch]t
 /stamp-h1
 /testsuite/*.log
 /testsuite/*.out

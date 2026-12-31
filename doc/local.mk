@@ -42,13 +42,13 @@ run_help2man = $(SHELL) $(srcdir)/doc/dummy-man
 endif
 endif
 
+MOSTLYCLEANFILES += doc/sed.1-t
+
 doc/sed.1: sed/sed$(EXEEXT) .version $(srcdir)/doc/sed.x
-	$(AM_V_GEN)$(MKDIR_P) doc
-	$(AM_V_at)rm -rf $@ $@-t
-	$(AM_V_at)$(run_help2man)					\
-	    --info-page=sed						\
-	    --include $(srcdir)/doc/sed.x				\
-	    --output=$@-t						\
-	    $(SEDBIN)							\
-	  && chmod a-w $@-t						\
-	  && mv $@-t $@
+	$(AM_V_GEN)set -e; $(MKDIR_P) doc; \
+	  rm -f "$@-t"; \
+	  trap 'rm -f "$@-t"' 0; trap 'exit 1' 1 2 3 15; \
+	  $(run_help2man) --info-page=sed \
+	    --include "$(srcdir)/doc/sed.x" --output="$@-t" "$(SEDBIN)"; \
+	  chmod a-w "$@-t"; \
+	  test ! -d "$@"; mv -f "$@-t" "$@"

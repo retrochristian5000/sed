@@ -20,7 +20,7 @@
 _is-check-target ?= $(filter-out install%, \
                          $(filter %check check%,$(MAKECMDGOALS)))
 ifneq (,$(_is-check-target))
-  export PATH := $(srcdir)/sed:${PATH}
+  export PATH := $(if $(abs_top_builddir),$(abs_top_builddir),$(CURDIR))/sed:${PATH}
 endif
 
 # Used in maint.mk's web-manual rule

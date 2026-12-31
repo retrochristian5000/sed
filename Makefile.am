@@ -44,11 +44,16 @@ EXTRA_DIST += BUGS THANKS.in \
   bootstrap bootstrap.conf build-aux/help2man \
   build-aux/whp-arm64e-macho.sh m4/whp-arm64e.m4 m4/whp-libcp.m4 \
   testsuite/whp-arm64e.py testsuite/whp-libcp.py testsuite/whp-parser.py \
+  testsuite/whp-build-clean.py \
   thanks-gen
 
 BUILT_SOURCES += .version
-.version:
-	$(AM_V_GEN)echo $(VERSION) > $@-t && mv $@-t $@
+MOSTLYCLEANFILES += .version-t
+.version: Makefile
+	$(AM_V_GEN)set -e; rm -f "$@-t"; \
+	  trap 'rm -f "$@-t"' 0; trap 'exit 1' 1 2 3 15; \
+	  printf '%s\n' "$(VERSION)" > "$@-t"; \
+	  test ! -d "$@"; mv -f "$@-t" "$@"
 
 # Arrange so that .tarball-version appears only in the distribution
 # tarball, and never in a checked-out repository.
@@ -120,7 +125,7 @@ include $(top_srcdir)/testsuite/local.mk
 # which are left behind by bleeding edge automake.
 # Without this, 'make distcheck's final comparison would fail.
 distclean-local:
-	test x$(srcdir) = x$(builddir) || rm -f $(dist_man_MANS)
+	test "x$(srcdir)" = "x$(builddir)" || rm -f $(dist_man_MANS)
 	rm -f lib/.deps/getfilecon.Po lib/.deps/obstack.Po
 
 # Shortcut targets to make it easier to run (very) expensive tests.

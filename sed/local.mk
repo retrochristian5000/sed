@@ -39,23 +39,26 @@ sed_sed_DEPENDENCIES = lib/libsed.a sed/libver.a
 
 $(sed_sed_OBJECTS): $(BUILT_SOURCES)
 
-BUILT_SOURCES += sed/version.c
-DISTCLEANFILES += sed/version.c
-sed/version.c: Makefile
-	$(AM_V_GEN)rm -f $@
-	$(AM_V_at)printf '#include <config.h>\n' > $@t
-	$(AM_V_at)printf '#include "version.h"\n' >> $@t
-	$(AM_V_at)printf 'char const *Version = "$(PACKAGE_VERSION)";\n' >> $@t
-	$(AM_V_at)chmod a-w $@t
-	$(AM_V_at)mv $@t $@
+BUILT_SOURCES += sed/version.c sed/version.h
+DISTCLEANFILES += sed/version.c sed/version.h
+MOSTLYCLEANFILES += sed/version.ct sed/version.ht
 
-BUILT_SOURCES += sed/version.h
-DISTCLEANFILES += sed/version.h
+# Keep the last complete generated file until its replacement is ready.
+# A previous interrupted build may have left a read-only temporary file.
+sed/version.c: Makefile
+	$(AM_V_GEN)set -e; rm -f "$@t"; \
+	  trap 'rm -f "$@t"' 0; trap 'exit 1' 1 2 3 15; \
+	  printf '#include <config.h>\n#include "version.h"\n' > "$@t"; \
+	  printf 'char const *Version = "%s";\n' "$(PACKAGE_VERSION)" >> "$@t"; \
+	  chmod a-w "$@t"; \
+	  test ! -d "$@"; mv -f "$@t" "$@"
+
 sed/version.h: Makefile
-	$(AM_V_GEN)rm -f $@
-	$(AM_V_at)printf 'extern char const *Version;\n' > $@t
-	$(AM_V_at)chmod a-w $@t
-	$(AM_V_at)mv $@t $@
+	$(AM_V_GEN)set -e; rm -f "$@t"; \
+	  trap 'rm -f "$@t"' 0; trap 'exit 1' 1 2 3 15; \
+	  printf 'extern char const *Version;\n' > "$@t"; \
+	  chmod a-w "$@t"; \
+	  test ! -d "$@"; mv -f "$@t" "$@"
 
 noinst_LIBRARIES += sed/libver.a
 nodist_sed_libver_a_SOURCES = sed/version.c sed/version.h

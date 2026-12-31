@@ -43,7 +43,6 @@ struct prog_info {
   /* 'prog.base' points to the first character in the string, 'prog.cur' points
      to the current character in the string, 'prog.prev' points to the
      previous character in the string, and 'prog.end' points
-     to the current character in the string, and 'prog.end' points
      to the end of the string.  This allows us to compile script
      strings that contain nulls. */
   char const *base;
@@ -288,17 +287,7 @@ read_filename (void)
   b = init_buffer ();
   ch = in_nonblank ();
   while (ch != INCHAR_EOF && ch != '\n')
-    {
-#if 0 /*XXX ZZZ 1998-09-12 kpp: added, then had second thoughts*/
-      if (posixicity == POSIXLY_EXTENDED)
-        if (ch == ';' || ch == '#')
-          {
-            savchar ();
-            break;
-          }
-#endif
-      ch = add_then_next (b);
-    }
+    ch = add_then_next (b);
   add1_buffer (b, '\0');
   return b;
 }
@@ -322,7 +311,7 @@ get_openfile (struct output **file_ptrs, const char *mode, int fail)
   if (posixicity == POSIXLY_EXTENDED)
     {
       /* Check whether it is a special file (stdin, stdout or stderr) */
-      struct special_files *special = special_files;
+      struct special_files *special;
 
       /* std* sometimes are not constants, so they
          cannot be used in the initializer for special_files */
@@ -637,10 +626,6 @@ release_label (struct sed_label *list_head)
 
   free (list_head->name);
 
-#if 0
-  /* We use obstacks */
-  free (list_head);
-#endif
   return ret;
 }
 
@@ -654,7 +639,6 @@ new_replacement (char *text, idx_t length, enum replacement_types type)
   r->subst_id = -1;
   r->repl_type = type;
 
-  /* r-> next = NULL; */
   return r;
 }
 
@@ -1552,29 +1536,15 @@ finish_program (struct vector *program)
 
   /* close all files... */
   {
-    struct output *p, *q;
+    struct output *p;
 
-    for (p=file_read; p; p=q)
-      {
-        if (p->fp)
-          ck_fclose (p->fp);
-        q = p->link;
-#if 0
-        /* We use obstacks. */
-        free (p);
-#endif
-      }
+    for (p = file_read; p; p = p->link)
+      if (p->fp)
+        ck_fclose (p->fp);
 
-    for (p=file_write; p; p=q)
-      {
-        if (p->fp)
-          ck_fclose (p->fp);
-        q = p->link;
-#if 0
-        /* We use obstacks. */
-        free (p);
-#endif
-      }
+    for (p = file_write; p; p = p->link)
+      if (p->fp)
+        ck_fclose (p->fp);
     file_read = file_write = NULL;
   }
 

@@ -11,6 +11,8 @@ on:
       - 'sed/**'
       - 'testsuite/**'
       - 'Makefile.am'
+      - 'cfg.mk'
+      - 'doc/local.mk'
       - 'bootstrap*'
       - 'gnulib'
       - '.github/workflows/arm64e-sed.yml'
@@ -48,6 +50,7 @@ jobs:
         with:
           submodules: true
       - run: python3 testsuite/whp-parser.py
+      - run: python3 testsuite/whp-build-clean.py
       - name: Build and exercise the actual sed parser on macOS
         if: runner.os == 'macOS'
         run: |
@@ -57,4 +60,9 @@ jobs:
           ./bootstrap --no-git --gnulib-srcdir="$PWD/gnulib" --skip-po
           ./configure --disable-gcc-warnings --disable-nls
           make -j2
-          make check TESTS='testsuite/recursive-escape-c.sh testsuite/posix-mode-addr.sh testsuite/command-endings.sh testsuite/compile-errors.sh'
+          # These are runtime tests, not release checks. Verify the exact
+          # checked-out gitlink independently of shallow remote refs, then
+          # run the package's Automake harness without GNUmakefile's
+          # release-only ancestry gate or recursive gnulib test overrides.
+          test "$(git -C gnulib rev-parse HEAD)" = "$(git rev-parse HEAD:gnulib)"
+          make -f Makefile check-TESTS TESTS='testsuite/recursive-escape-c.sh testsuite/posix-mode-addr.sh testsuite/command-endings.sh testsuite/compile-errors.sh'
