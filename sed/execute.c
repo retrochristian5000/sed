@@ -509,7 +509,12 @@ open_next_file (const char *name, struct input *input)
                quotef (input->in_file_name));
 
       input_fd = fileno (input->fp);
-      fstat (input_fd, &input->st);
+      if (fstat (input_fd, &input->st) < 0)
+        {
+          int err = errno;
+          panic (_("couldn't stat %s: %s"),
+                 quotef (input->in_file_name), strerror (err));
+        }
       if (!S_ISREG (input->st.st_mode))
         panic (_("couldn't edit %s: not a regular file"),
                quotef (input->in_file_name));
@@ -1071,15 +1076,12 @@ do_subst (struct subst *sub)
 
       if (pipe_fp != NULL)
         {
-          while (!feof (pipe_fp))
-            {
-              char buf[4096];
-              int n = fread (buf, sizeof (char), 4096, pipe_fp);
-              if (n > 0)
-                str_append (&s_accum, buf, n);
-            }
+          char buf[4096];
+          idx_t n;
+          while ((n = ck_read_pipe (buf, sizeof buf, pipe_fp)) > 0)
+            str_append (&s_accum, buf, n);
 
-          pclose (pipe_fp);
+          ck_pclose (pipe_fp);
 
           line_exchange (&line, &s_accum);
           if (line.length
@@ -1295,16 +1297,15 @@ execute_program (struct vector *vec, struct input *input)
               {
                 char buf[4096];
                 idx_t n;
-                while (!feof (pipe_fp))
-                  if ((n = fread (buf, sizeof (char), 4096, pipe_fp)) > 0)
-                    {
-                      if (!cmd_length)
-                        str_append (&s_accum, buf, n);
-                      else
-                        ck_fwrite (buf, 1, n, output_file.fp);
-                    }
+                while ((n = ck_read_pipe (buf, sizeof buf, pipe_fp)) > 0)
+                  {
+                    if (!cmd_length)
+                      str_append (&s_accum, buf, n);
+                    else
+                      ck_fwrite (buf, 1, n, output_file.fp);
+                  }
 
-                pclose (pipe_fp);
+                ck_pclose (pipe_fp);
                 if (!cmd_length)
                   {
                     /* Store into pattern space for plain 'e' commands */

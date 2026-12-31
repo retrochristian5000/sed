@@ -33,6 +33,10 @@ FILE *ck_fopen (const char *name, const char *mode, int fail);
 FILE *ck_fdopen (int fd, const char *name, const char *mode, int fail);
 void ck_fwrite (const void *ptr, idx_t size, idx_t nmemb, FILE *stream);
 idx_t ck_fread (void *ptr, idx_t size, idx_t nmemb, FILE *stream);
+#ifdef HAVE_POPEN
+idx_t ck_read_pipe (void *ptr, idx_t nmemb, FILE *stream);
+void ck_pclose (FILE *stream);
+#endif
 void ck_fflush (FILE *stream);
 void ck_fclose (FILE *stream);
 const char *follow_symlink (const char *path);

@@ -45,7 +45,7 @@ EXTRA_DIST += BUGS THANKS.in \
   build-aux/whp-arm64e-macho.sh m4/whp-arm64e.m4 m4/whp-libcp.m4 \
   m4/whp-final-link.m4 \
   testsuite/whp-arm64e.py testsuite/whp-libcp.py testsuite/whp-parser.py \
-  testsuite/whp-build-clean.py testsuite/whp-link.py \
+  testsuite/whp-build-clean.py testsuite/whp-link.py testsuite/whp-io.py \
   thanks-gen
 
 BUILT_SOURCES += .version

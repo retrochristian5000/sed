@@ -138,4 +138,19 @@ remove_cr_inplace eval-out
 compare eval-exp eval-out || fail=1
 
 
+# Exercise more than two full pipe reads and a short final read.  A nonzero
+# command exit status remains independent from sed's stream status.
+awk 'BEGIN { for (i = 0; i < 8193; i++) printf "x" }' > long-input \
+  || framework_failure_
+printf '%s\n' ignored > one-line || framework_failure_
+{ cat long-input; printf '\n'; } > long-line || framework_failure_
+printf '%s\n' 'cat long-input; exit 7' > command-line || framework_failure_
+
+sed -n 'e cat long-input; exit 7' one-line > explicit-out || fail=1
+compare_ long-input explicit-out || fail=1
+sed 'e' command-line > plain-out || fail=1
+compare_ long-line plain-out || fail=1
+sed 's/.*/cat long-input; exit 7/e' one-line > subst-out || fail=1
+compare_ long-line subst-out || fail=1
+
 Exit $fail

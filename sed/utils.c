@@ -245,25 +245,61 @@ ck_mkstemp (char **p_filename, const char *tmpdir,
 void
 ck_fwrite (const void *ptr, idx_t size, idx_t nmemb, FILE *stream)
 {
-  clearerr (stream);
-  if (size && fwrite (ptr, size, nmemb, stream) != nmemb)
-    panic (ngettext ("couldn't write %td item to %s: %s",
-                     "couldn't write %td items to %s: %s", nmemb),
-           nmemb, quotef (utils_fp_name (stream)),
-           strerror (errno));
+  if (ferror (stream))
+    panic (_("write error on %s"), quotef (utils_fp_name (stream)));
+
+  if (size && (fwrite (ptr, size, nmemb, stream) != (size_t) nmemb
+               || ferror (stream)))
+    {
+      int err = errno;
+      panic (ngettext ("couldn't write %td item to %s: %s",
+                       "couldn't write %td items to %s: %s", nmemb),
+             nmemb, quotef (utils_fp_name (stream)), strerror (err));
+    }
 }
 
-/* Panic on failing fread */
+/* Do not discard a pending error or hide an error after a partial read.  */
+static idx_t
+checked_read (void *ptr, idx_t size, idx_t nmemb, FILE *stream,
+              char const *name)
+{
+  if (ferror (stream))
+    panic (_("read error on %s"),
+           quotef (name ? name : utils_fp_name (stream)));
+
+  idx_t count = fread (ptr, size, nmemb, stream);
+  if (ferror (stream))
+    {
+      int err = errno;
+      panic (_("read error on %s: %s"),
+             quotef (name ? name : utils_fp_name (stream)), strerror (err));
+    }
+
+  return count;
+}
+
 idx_t
 ck_fread (void *ptr, idx_t size, idx_t nmemb, FILE *stream)
 {
-  clearerr (stream);
-  if (size && (nmemb=fread (ptr, size, nmemb, stream)) <= 0 && ferror (stream))
-    panic (_("read error on %s: %s"), quotef (utils_fp_name (stream)),
-           strerror (errno));
-
-  return nmemb;
+  return checked_read (ptr, size, nmemb, stream, NULL);
 }
+
+#ifdef HAVE_POPEN
+idx_t
+ck_read_pipe (void *ptr, idx_t nmemb, FILE *stream)
+{
+  return checked_read (ptr, 1, nmemb, stream, _("subprocess"));
+}
+
+void
+ck_pclose (FILE *stream)
+{
+  /* A command's nonzero exit status is not a sed error, but failure to
+     close and wait for the subprocess is an I/O error.  */
+  if (pclose (stream) == -1)
+    panic (_("couldn't close subprocess: %s"), strerror (errno));
+}
+#endif
 
 ssize_t
 ck_getdelim (char **text, size_t *buflen, char delim, FILE *stream)
@@ -286,10 +322,15 @@ ck_fflush (FILE *stream)
   if (!fwriting (stream))
     return;
 
-  clearerr (stream);
-  if (fflush (stream) == EOF && errno != EBADF)
-    panic ("couldn't flush %s: %s", quotef (utils_fp_name (stream)),
-           strerror (errno));
+  if (ferror (stream))
+    panic (_("write error on %s"), quotef (utils_fp_name (stream)));
+
+  if (fflush (stream) == EOF)
+    {
+      int err = errno;
+      panic (_("couldn't flush %s: %s"), quotef (utils_fp_name (stream)),
+             strerror (err));
+    }
 }
 
 /* Panic on failing fclose */
@@ -305,8 +346,8 @@ ck_fclose (FILE *stream)
       if (!stream || stream == cur->fp)
         {
           FILE *fp = cur->fp;
-          *prev = cur->link;
           do_ck_fclose (fp, cur->name);
+          *prev = cur->link;
           free (cur->name);
           free (cur);
         }
