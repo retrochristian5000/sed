@@ -452,13 +452,27 @@ match_slash (int slash, bool regex, bool s_command)
             add1_buffer (b, '\\');
           /* Special case: in regex, treat \cX as atomic escape,
              but only in GNU-extension mode (not strict POSIX).  */
-          if (regex && ch == 'c' && posixicity != POSIXLY_BASIC)
+          if (regex && ch == 'c' && ch != slash
+              && posixicity != POSIXLY_BASIC)
             {
               add_prev_to_buffer (b);
               int next = inchar ();
-              if (next == INCHAR_EOF)
-                break;
+              if (next == INCHAR_EOF || next == '\n')
+                {
+                  ch = next;
+                  break;
+                }
               add_prev_to_buffer (b);
+              /* A control-backslash escape is written as \c\\.
+                 Consume both backslashes, or leave the next character
+                 for the normal delimiter/invalid-escape handling.  */
+              if (next == '\\')
+                {
+                  if (inchar () == '\\')
+                    add_prev_to_buffer (b);
+                  else
+                    savchar ();
+                }
               /* Skip end-of-loop add_prev_to_buffer; we already did it.  */
               continue;
             }
@@ -858,7 +872,7 @@ compile_address (struct addr *addr, int ch)
         }
       else
         {
-          idx_t step = in_integer (in_nonblank ());
+          intmax_t step = in_integer (in_nonblank ());
           if (step > 0)
             {
               addr->addr_step = step;

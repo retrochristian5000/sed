@@ -66,4 +66,19 @@ EOF
 returns_ 1 sed '1s/./\c\d/' in1 2>err || fail=1
 compare_ exp-err err || fail=1
 
+# The escaped delimiter 'c' is literal, not the start of a control escape.
+printf 'ac\n' > in-delim || framework_failure_
+echo b > exp-delim || framework_failure_
+sed 'sca\ccbc' in-delim > out-delim || fail=1
+compare_ exp-delim out-delim || fail=1
+sed -n '\ca\ccp' in-delim > out-delim || fail=1
+compare_ in-delim out-delim || fail=1
+
+# A regex control-backslash escape consumes the complete pair, not the
+# following delimiter.  Control-[ must not open a bracket expression.
+printf '\034\n\033\n\157\n' > in-control || framework_failure_
+printf 'X\nY\nZ\n' > exp-control || framework_failure_
+sed '1s/\c\\/X/;2s/\c[/Y/;3s/\c//Z/' in-control > out-control || fail=1
+compare_ exp-control out-control || fail=1
+
 Exit $fail

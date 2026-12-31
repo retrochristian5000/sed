@@ -86,4 +86,11 @@ compare_ exp-err-bad-addr err-mult || fail=1
 
 
 
+# Preserve the full intmax_t step, even when idx_t is only 32 bits.
+# A truncated 4294967297 becomes 1 and would print every input line.
+printf '%s\n' a b c > in-wide || framework_failure_
+echo a > exp-wide || framework_failure_
+sed -n '1~4294967297p' in-wide > out-wide || fail=1
+compare_ exp-wide out-wide || fail=1
+
 Exit $fail

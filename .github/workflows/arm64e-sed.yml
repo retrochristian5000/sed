@@ -7,6 +7,11 @@ on:
       - 'm4/whp-arm64e.m4'
       - 'build-aux/whp-arm64e-macho.sh'
       - 'testsuite/whp-arm64e.py'
+      - 'testsuite/whp-parser.py'
+      - 'sed/**'
+      - 'testsuite/**'
+      - 'Makefile.am'
+      - 'bootstrap*'
       - 'gnulib'
       - '.github/workflows/arm64e-sed.yml'
   workflow_dispatch:
@@ -30,3 +35,24 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get install -y autoconf
       - run: python3 testsuite/whp-arm64e.py --configure
+
+  parser:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: true
+      - run: python3 testsuite/whp-parser.py
+      - name: Build and exercise the actual sed parser on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install autoconf automake gettext gperf texinfo wget xz
+          export PATH="$(brew --prefix gettext)/bin:$(brew --prefix texinfo)/bin:$PATH"
+          ./bootstrap --no-git --gnulib-srcdir="$PWD/gnulib" --skip-po
+          ./configure --disable-gcc-warnings --disable-nls
+          make -j2
+          make check TESTS='testsuite/recursive-escape-c.sh testsuite/posix-mode-addr.sh testsuite/command-endings.sh testsuite/compile-errors.sh'
