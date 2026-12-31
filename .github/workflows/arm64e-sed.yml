@@ -51,8 +51,9 @@ jobs:
       - name: Build and exercise the actual sed parser on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install autoconf automake gettext gperf texinfo wget xz
-          export PATH="$(brew --prefix gettext)/bin:$(brew --prefix texinfo)/bin:$PATH"
+          brew install autoconf automake gettext gperf m4 texinfo wget xz
+          export PATH="$(brew --prefix m4)/bin:$(brew --prefix gettext)/bin:$(brew --prefix texinfo)/bin:$PATH"
+          m4 --version
           ./bootstrap --no-git --gnulib-srcdir="$PWD/gnulib" --skip-po
           ./configure --disable-gcc-warnings --disable-nls
           make -j2
