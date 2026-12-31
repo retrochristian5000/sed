@@ -38,6 +38,7 @@ jobs:
         run: sudo apt-get install -y autoconf
       - run: python3 testsuite/whp-arm64e.py --configure
       - run: python3 testsuite/whp-libcp.py --configure
+      - run: python3 testsuite/whp-link.py --configure
 
   parser:
     strategy:
@@ -51,6 +52,7 @@ jobs:
           submodules: true
       - run: python3 testsuite/whp-parser.py
       - run: python3 testsuite/whp-build-clean.py
+      - run: python3 testsuite/whp-link.py
       - name: Build and exercise the actual sed parser on macOS
         if: runner.os == 'macOS'
         run: |

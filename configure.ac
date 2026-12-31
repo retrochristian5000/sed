@@ -220,6 +220,8 @@ AS_MKDIR_P([sed])
 AS_MKDIR_P([doc])
 AS_MKDIR_P([testsuite])
 
+WHP_SED_FINAL_LINK
+
 AC_CONFIG_FILES([
   Makefile
   po/Makefile.in
